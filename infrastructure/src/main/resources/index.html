@@ -1,0 +1,616 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Note Management System</title>
+	<script src="https://cdn.tailwindcss.com"></script>
+	<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+	<script src="https://unpkg.com/lucide@latest"></script>
+	<style>
+		body {
+			font-family: 'Inter', sans-serif;
+			background-color: #f3f4f6;
+		}
+		.scrollable-content::-webkit-scrollbar {
+			width: 8px;
+		}
+		.scrollable-content::-webkit-scrollbar-thumb {
+			background-color: #cbd5e1;
+			border-radius: 4px;
+		}
+		.scrollable-content::-webkit-scrollbar-track {
+			background: #f1f1f1;
+		}
+		.markdown-content h1 { font-size: 1.5em; font-weight: bold; margin-top: 1em; border-bottom: 1px solid #e5e7eb; padding-bottom: 0.3em; }
+		.markdown-content h2 { font-size: 1.3em; font-weight: 600; margin-top: 1em; }
+		.markdown-content p { margin-bottom: 1em; }
+		.markdown-content ul { list-style-type: disc; margin-left: 20px; margin-bottom: 1em; }
+		.markdown-content pre { background-color: #1f2937; color: #f3f4f6; padding: 10px; border-radius: 6px; overflow-x: auto; font-family: monospace; }
+		.markdown-content code { background-color: #e5e7eb; padding: 2px 4px; border-radius: 4px; font-weight: 500; }
+		.markdown-content pre code { background-color: transparent; padding: 0; border-radius: 0; }
+		.markdown-content blockquote { border-left: 4px solid #3b82f6; padding-left: 1rem; margin-left: 0; color: #6b7280; }
+	</style>
+</head>
+<body>
+
+<div id="app" class="min-h-screen flex flex-col items-center p-4 sm:p-8">
+
+	<!-- Header/Navigation Bar -->
+	<header class="w-full max-w-7xl flex justify-between items-center py-4 px-6 bg-white shadow-lg rounded-xl mb-6">
+		<h1 class="text-3xl font-extrabold text-blue-600 tracking-tight">NoteVault</h1>
+		<div id="auth-controls">
+			<!-- Auth controls dynamically rendered here -->
+		</div>
+	</header>
+
+	<!-- Main Content Area -->
+	<main id="main-content" class="w-full max-w-7xl flex-grow"></main>
+
+	<!-- Global Message Box (used for errors/success) -->
+	<div id="message-box-container" class="fixed top-20 right-4 z-50">
+		<div id="message-box" class="hidden p-4 rounded-lg shadow-xl text-white transition-opacity duration-300 opacity-0 min-w-[200px]" role="alert"></div>
+	</div>
+</div>
+
+<script>
+	// Constants
+	const API_BASE_URL = 'http://localhost:8080';
+	const VIEWS = {
+		LOGIN: 'login',
+		REGISTER: 'register',
+		DASHBOARD: 'dashboard',
+		EDITOR: 'editor',
+	};
+
+	let state = {
+		currentView: localStorage.getItem('jwt_token') ? VIEWS.DASHBOARD : VIEWS.LOGIN,
+		token: localStorage.getItem('jwt_token') || null,
+		notes: [],
+		categories: [],
+		filterCategory: 'All',
+		currentNote: null, // Note object being edited or new one (null for new)
+		isLoading: false,
+		message: null,
+	};
+
+	/**
+	 * Shows a transient message (success or error) in the message box.
+	 * @param {string} text - The message content.
+	 * @param {string} type - 'success' or 'error'.
+	 */
+	function showMessage(text, type = 'success') {
+		const box = document.getElementById('message-box');
+		const container = document.getElementById('message-box-container');
+
+		if (!box) return;
+
+		box.textContent = text;
+		box.className = 'p-4 rounded-lg shadow-xl text-white transition-opacity duration-300';
+
+		if (type === 'error') {
+			box.classList.add('bg-red-500');
+		} else {
+			box.classList.add('bg-green-500');
+		}
+
+		box.classList.remove('hidden', 'opacity-0');
+		box.classList.add('opacity-100');
+
+		state.message = text;
+		render(); // Re-render
+
+		setTimeout(() => {
+			box.classList.remove('opacity-100');
+			box.classList.add('opacity-0');
+			setTimeout(() => {
+				box.classList.add('hidden');
+				state.message = null;
+				render();
+			}, 300);
+		}, 5000);
+	}
+
+	/**
+	 * Executes an API request with built-in token handling and error checks.
+	 * @param {string} endpoint - The API endpoint relative to API_BASE_URL.
+	 * @param {string} method - HTTP method ('GET', 'POST', 'PUT', 'DELETE').
+	 * @param {object} body - Request body object (optional).
+	 * @param {boolean} authRequired - Whether to include the Authorization header.
+	 * @returns {Promise<any>} - The parsed JSON response data.
+	 */
+	async function apiFetch(endpoint, method = 'GET', body = null, authRequired = true) {
+		if (authRequired && !state.token) {
+			console.error("Attempted API call without token in protected route.");
+			return;
+		}
+
+		const headers = {
+			'Content-Type': 'application/json',
+		};
+
+		if (authRequired) {
+			headers['Authorization'] = `Bearer ${state.token}`;
+		}
+
+		const config = {
+			method: method,
+			headers: headers,
+			body: body ? JSON.stringify(body) : null,
+		};
+
+		try {
+			state.isLoading = true;
+			render();
+			const response = await fetch(`${API_BASE_URL}${endpoint}`, config);
+			state.isLoading = false;
+			render();
+
+			if (response.status === 401) {
+				// Token expired or invalid
+				logout();
+				showMessage('Session expired. Please log in again.', 'error');
+				return;
+			}
+
+			if (!response.ok) {
+				if (response.status === 204) return; // No Content for successful deletes
+				throw new Error(`HTTP Error: ${response.status} ${response.statusText}`);
+			}
+
+			// Return null or undefined for No Content responses (like DELETE)
+			if (response.status === 204) {
+				return;
+			}
+
+			return await response.json();
+
+		} catch (error) {
+			state.isLoading = false;
+			render();
+			console.error("API Fetch Error:", error);
+			showMessage(`An error occurred: ${error.message}`, 'error');
+			throw error;
+		}
+	}
+
+	/**
+	 * Sets the application view.
+	 * @param {string} view - The view constant (e.g., VIEWS.LOGIN).
+	 * @param {object} data - Optional data to pass to the new view (e.g., a note object for the editor).
+	 */
+	function setView(view, data = null) {
+		state.currentView = view;
+		state.currentNote = data;
+		render();
+		if (view === VIEWS.LOGIN) document.getElementById('login-form')?.reset();
+		if (view === VIEWS.REGISTER) document.getElementById('register-form')?.reset();
+	}
+
+	/**
+	 * Sets the JWT token, stores it, and navigates to the dashboard.
+	 * @param {string} token - The JWT token.
+	 */
+	function setToken(token) {
+		state.token = token;
+		localStorage.setItem('jwt_token', token);
+		setView(VIEWS.DASHBOARD);
+		fetchNotes(); // Fetch data immediately after login
+	}
+
+	/**
+	 * Clears authentication state and navigates to login.
+	 */
+	function logout() {
+		state.token = null;
+		localStorage.removeItem('jwt_token');
+		state.notes = [];
+		state.categories = [];
+		state.filterCategory = 'All';
+		state.currentNote = null;
+		setView(VIEWS.LOGIN);
+		showMessage('Logged out successfully.');
+	}
+
+	// --- API Handlers ---
+
+	async function handleLogin(e) {
+		e.preventDefault();
+		const form = e.target;
+		const email = form.email.value.trim();
+		const password = form.password.value;
+
+		if (!email || !password) {
+			showMessage('Please enter email and password.', 'error');
+			return;
+		}
+
+		try {
+			const data = await apiFetch('/auth/login', 'POST', { email, password }, false);
+			if (data && data.token) {
+				setToken(data.token);
+				showMessage('Login successful!');
+			} else {
+				showMessage('Login failed. Check your credentials.', 'error');
+			}
+		} catch (error) {
+			// Ignored
+		}
+	}
+
+	async function handleRegister(e) {
+		e.preventDefault();
+		const form = e.target;
+		const username = form.username.value.trim();
+		const email = form.email.value.trim();
+		const password = form.password.value;
+
+		if (!username || !email || !password) {
+			showMessage('All fields are required.', 'error');
+			return;
+		}
+
+		try {
+			const data = await apiFetch('/auth/register', 'POST', { username, email, password }, false);
+			if (data && data.token) {
+				setToken(data.token);
+				showMessage('Registration successful! You are now logged in.');
+			} else {
+				showMessage('Registration failed.', 'error');
+			}
+		} catch (error) {
+			// Ignored
+		}
+	}
+
+	async function fetchNotes() {
+		if (!state.token) return;
+		try {
+			const notes = await apiFetch('/note', 'GET');
+
+			if (notes) {
+				state.notes = Array.isArray(notes) ? notes.sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt)) : [];
+
+				// Extract unique categories
+				const categories = new Set(['All']);
+				state.notes.forEach(note => {
+					if (note.category) categories.add(note.category);
+				});
+				state.categories = Array.from(categories);
+
+				render();
+			}
+		} catch (error) {
+			// Ignored
+		}
+	}
+
+	async function saveNote(e) {
+		e.preventDefault();
+		const form = e.target;
+		const title = form.title.value.trim();
+		const content = form.content.value.trim();
+		const category = form.category.value.trim() || null;
+
+		if (!title || !content) {
+			showMessage('Title and Content are required.', 'error');
+			return;
+		}
+
+		try {
+			let result;
+			const requestBody = { title, content, category };
+
+			if (state.currentNote && state.currentNote.identifier) {
+				// UPDATE Note
+				result = await apiFetch(`/note/${state.currentNote.identifier}`, 'PUT', requestBody);
+				showMessage('Note updated successfully!');
+			} else {
+				// CREATE Note
+				result = await apiFetch('/note', 'POST', requestBody);
+				showMessage('Note created successfully!');
+			}
+
+			if (result) {
+				// Refresh list and go back to dashboard
+				await fetchNotes();
+				setView(VIEWS.DASHBOARD);
+			}
+		} catch (error) {
+			// ignored
+		}
+	}
+
+	async function deleteNote(noteId) {
+		if (!confirm('Are you sure you want to delete this note?')) {
+			return;
+		}
+		try {
+			await apiFetch(`/note/${noteId}`, 'DELETE');
+			showMessage('Note deleted successfully!', 'success');
+			await fetchNotes(); // Refresh the list
+		} catch (error) {
+			// ignored
+		}
+	}
+
+	/**
+	 * Renders the authentication controls in the header.
+	 */
+	function renderAuthControls() {
+		const authControls = document.getElementById('auth-controls');
+		if (!authControls) return;
+
+		let html = '';
+		if (state.token) {
+			html = `
+                <button onclick="logout()" class="flex items-center space-x-2 px-4 py-2 bg-red-500 text-white rounded-lg hover:bg-red-600 transition duration-150 shadow-md">
+                    <i data-lucide="log-out" class="w-5 h-5"></i>
+                    <span class="hidden sm:inline">Logout</span>
+                </button>
+            `;
+		} else if (state.currentView === VIEWS.REGISTER) {
+			html = `
+                <button onclick="setView(VIEWS.LOGIN)" class="flex items-center space-x-2 px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition duration-150 shadow-md">
+                    <i data-lucide="log-in" class="w-5 h-5"></i>
+                    <span class="hidden sm:inline">Back to Login</span>
+                </button>
+            `;
+		} else if (state.currentView === VIEWS.LOGIN) {
+			html = `
+                <button onclick="setView(VIEWS.REGISTER)" class="flex items-center space-x-2 px-4 py-2 bg-green-500 text-white rounded-lg hover:bg-green-600 transition duration-150 shadow-md">
+                    <i data-lucide="user-plus" class="w-5 h-5"></i>
+                    <span class="hidden sm:inline">Register</span>
+                </button>
+            `;
+		}
+		authControls.innerHTML = html;
+	}
+
+	/**
+	 * Renders the Login View.
+	 */
+	function renderLogin() {
+		return `
+            <div class="max-w-md mx-auto mt-10 bg-white p-8 rounded-xl shadow-2xl">
+                <h2 class="text-3xl font-bold text-gray-800 mb-6 text-center">Sign In</h2>
+                <form id="login-form" onsubmit="handleLogin(event)">
+                    <div class="mb-5">
+                        <label for="email" class="block text-gray-700 font-medium mb-2">Email</label>
+                        <input type="email" id="email" name="email" required placeholder="your@email.com"
+                            class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150">
+                    </div>
+                    <div class="mb-6">
+                        <label for="password" class="block text-gray-700 font-medium mb-2">Password</label>
+                        <input type="password" id="password" name="password" required placeholder="••••••••"
+                            class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150">
+                    </div>
+                    <button type="submit" ${state.isLoading ? 'disabled' : ''}
+                        class="w-full bg-blue-600 text-white p-3 rounded-lg font-semibold hover:bg-blue-700 transition duration-150 disabled:bg-blue-400 flex items-center justify-center">
+                        ${state.isLoading ? '<i data-lucide="loader" class="animate-spin w-5 h-5 mr-2"></i> Loading...' : 'Login'}
+                    </button>
+                    <p class="mt-4 text-center text-sm text-gray-600">
+                        Don't have an account? <a href="#" onclick="setView(VIEWS.REGISTER)" class="text-blue-600 hover:text-blue-800 font-medium">Register here</a>.
+                    </p>
+                </form>
+            </div>
+        `;
+	}
+
+	/**
+	 * Renders the Register View.
+	 */
+	function renderRegister() {
+		return `
+            <div class="max-w-md mx-auto mt-10 bg-white p-8 rounded-xl shadow-2xl">
+                <h2 class="text-3xl font-bold text-gray-800 mb-6 text-center">Create Account</h2>
+                <form id="register-form" onsubmit="handleRegister(event)">
+                    <div class="mb-4">
+                        <label for="username" class="block text-gray-700 font-medium mb-2">Username</label>
+                        <input type="text" id="username" name="username" required placeholder="John Doe"
+                            class="w-full p-3 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500 transition duration-150">
+                    </div>
+                    <div class="mb-4">
+                        <label for="email" class="block text-gray-700 font-medium mb-2">Email</label>
+                        <input type="email" id="email" name="email" required placeholder="your@email.com"
+                            class="w-full p-3 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500 transition duration-150">
+                    </div>
+                    <div class="mb-6">
+                        <label for="password" class="block text-gray-700 font-medium mb-2">Password</label>
+                        <input type="password" id="password" name="password" required placeholder="••••••••"
+                            class="w-full p-3 border border-gray-300 rounded-lg focus:ring-green-500 focus:border-green-500 transition duration-150">
+                    </div>
+                    <button type="submit" ${state.isLoading ? 'disabled' : ''}
+                        class="w-full bg-green-600 text-white p-3 rounded-lg font-semibold hover:bg-green-700 transition duration-150 disabled:bg-green-400 flex items-center justify-center">
+                        ${state.isLoading ? '<i data-lucide="loader" class="animate-spin w-5 h-5 mr-2"></i> Loading...' : 'Register'}
+                    </button>
+                    <p class="mt-4 text-center text-sm text-gray-600">
+                        Already have an account? <a href="#" onclick="setView(VIEWS.LOGIN)" class="text-green-600 hover:text-green-800 font-medium">Log in</a>.
+                    </p>
+                </form>
+            </div>
+        `;
+	}
+
+	/**
+	 * Renders the Notes Dashboard View (List and Filtering).
+	 */
+	function renderDashboard() {
+		const filteredNotes = state.notes.filter(note =>
+			state.filterCategory === 'All' || note.category === state.filterCategory
+		);
+
+		const noteCards = filteredNotes.map(note => {
+			const date = new Date(note.updatedAt).toLocaleDateString();
+			const time = new Date(note.updatedAt).toLocaleTimeString();
+			return `
+                <div class="bg-white p-6 rounded-xl shadow-lg hover:shadow-xl transition duration-300 flex flex-col justify-between border-t-4 border-blue-500">
+                    <div>
+                        <span class="inline-block text-xs font-semibold px-3 py-1 rounded-full ${note.category ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-500'} mb-2">
+                            ${note.category || 'Uncategorized'}
+                        </span>
+                        <h3 class="text-xl font-bold text-gray-900 mb-3">${note.title}</h3>
+                        <!-- Preview of content - render only the first line or two, plain text -->
+                        <p class="text-gray-600 text-sm line-clamp-2 mb-4">${note.raw.substring(0, 150)}...</p>
+                    </div>
+                    <div class="flex items-center justify-between text-xs text-gray-400 mt-4 pt-4 border-t border-gray-100">
+                        <span>Updated: ${date} ${time}</span>
+                        <div class="flex space-x-2">
+                            <button onclick="setView(VIEWS.EDITOR, ${JSON.stringify(note).replace(/"/g, '&quot;')})"
+                                class="text-blue-500 hover:text-blue-700 transition duration-150 p-1 rounded-full hover:bg-blue-50">
+                                <i data-lucide="square-pen" class="w-5 h-5"></i>
+                            </button>
+                            <button onclick="deleteNote('${note.identifier}')"
+                                class="text-red-500 hover:text-red-700 transition duration-150 p-1 rounded-full hover:bg-red-50">
+                                <i data-lucide="trash-2" class="w-5 h-5"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            `;
+		}).join('');
+
+		return `
+            <div class="flex flex-col md:flex-row gap-6">
+                <!-- Sidebar (Filter and Create) -->
+                <div class="md:w-1/4 bg-white p-6 rounded-xl shadow-lg h-fit">
+                    <button onclick="setView(VIEWS.EDITOR, null)"
+                        class="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition duration-150 shadow-md mb-6">
+                        <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                        <span>New Note</span>
+                    </button>
+
+                    <h3 class="text-lg font-bold text-gray-800 mb-3 border-b pb-2">Filter by Category</h3>
+                    <ul class="space-y-2">
+                        ${state.categories.map(cat => `
+                            <li>
+                                <button onclick="state.filterCategory='${cat}'; render()"
+                                    class="w-full text-left p-2 rounded-lg transition duration-150 ${state.filterCategory === cat ? 'bg-blue-100 text-blue-800 font-semibold' : 'text-gray-700 hover:bg-gray-50'}">
+                                    ${cat}
+                                </button>
+                            </li>
+                        `).join('')}
+                    </ul>
+                </div>
+
+                <!-- Notes List -->
+                <div class="md:w-3/4">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-4">
+                        ${state.filterCategory === 'All' ? 'All Notes' : `Category: ${state.filterCategory}`}
+                    </h2>
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                        ${state.isLoading ? `
+                            <div class="col-span-full flex justify-center items-center py-10 text-gray-500">
+                                <i data-lucide="loader" class="animate-spin w-8 h-8 mr-3"></i>
+                                <span>Loading notes...</span>
+                            </div>
+                        ` : filteredNotes.length > 0 ? noteCards : `
+                            <div class="col-span-full bg-white p-10 rounded-xl shadow-inner text-center text-gray-500">
+                                <i data-lucide="clipboard-list" class="w-10 h-10 mx-auto mb-3"></i>
+                                <p class="font-medium">No notes found for this filter. Create a new one!</p>
+                            </div>
+                        `}
+                    </div>
+                </div>
+            </div>
+        `;
+	}
+
+	/**
+	 * Renders the Note Editor View (Create/Update).
+	 */
+	function renderEditor() {
+		const note = state.currentNote || { title: '', raw: '', category: '' };
+		const isEditing = !!note.identifier;
+
+		const renderedMarkdown = marked.parse(note.raw || '### Start writing your note here...');
+
+		return `
+            <div class="flex flex-col lg:flex-row gap-6 h-[75vh]">
+                <!-- Editor Panel -->
+                <div class="w-full lg:w-1/2 bg-white p-6 rounded-xl shadow-2xl flex flex-col">
+                    <h2 class="text-2xl font-bold text-gray-800 mb-4">${isEditing ? 'Edit Note' : 'Create New Note'}</h2>
+                    <form id="note-form" onsubmit="saveNote(event)" class="flex flex-col flex-grow">
+                        <div class="mb-4">
+                            <label for="title" class="block text-gray-700 font-medium mb-2">Title</label>
+                            <input type="text" id="title" name="title" required placeholder="My Awesome Note" value="${note.title}"
+                                class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150">
+                        </div>
+                        <div class="mb-4">
+                            <label for="category" class="block text-gray-700 font-medium mb-2">Category (Optional)</label>
+                            <input type="text" id="category" name="category" placeholder="e.g., Development, Ideas" value="${note.category || ''}"
+                                class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150">
+                        </div>
+                        <div class="mb-6 flex-grow flex flex-col">
+                            <label for="content" class="block text-gray-700 font-medium mb-2">Content (Markdown)</label>
+                            <textarea id="content" name="content" required placeholder="Use Markdown for formatting, e.g., # Heading, **bold**"
+                                oninput="document.getElementById('markdown-preview').innerHTML = marked.parse(this.value)"
+                                class="w-full p-3 border border-gray-300 rounded-lg focus:ring-blue-500 focus:border-blue-500 transition duration-150 flex-grow font-mono text-sm resize-none">${note.raw}</textarea>
+                        </div>
+                        <div class="flex justify-between space-x-3">
+                            <button type="button" onclick="setView(VIEWS.DASHBOARD)"
+                                class="w-1/2 flex items-center justify-center space-x-2 p-3 bg-gray-300 text-gray-800 rounded-lg font-semibold hover:bg-gray-400 transition duration-150">
+                                <i data-lucide="arrow-left" class="w-5 h-5"></i>
+                                <span>Back to Notes</span>
+                            </button>
+                            <button type="submit" ${state.isLoading ? 'disabled' : ''}
+                                class="w-1/2 flex items-center justify-center space-x-2 p-3 bg-blue-600 text-white rounded-lg font-semibold hover:bg-blue-700 transition duration-150 disabled:bg-blue-400">
+                                ${state.isLoading ? '<i data-lucide="loader" class="animate-spin w-5 h-5 mr-2"></i> Saving...' : (isEditing ? 'Update Note' : 'Create Note')}
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Preview Panel -->
+                <div class="w-full lg:w-1/2 bg-white p-6 rounded-xl shadow-2xl overflow-y-auto scrollable-content">
+                    <h3 class="text-2xl font-bold text-gray-800 mb-4 border-b pb-2">Markdown Preview</h3>
+                    <div id="markdown-preview" class="markdown-content p-2">
+                        ${renderedMarkdown}
+                    </div>
+                </div>
+            </div>
+        `;
+	}
+
+	/**
+	 * Main render function that handles routing and updates the UI.
+	 */
+	function render() {
+		const mainContent = document.getElementById('main-content');
+		if (!mainContent) return;
+
+		switch (state.currentView) {
+			case VIEWS.LOGIN:
+				mainContent.innerHTML = renderLogin();
+				break;
+			case VIEWS.REGISTER:
+				mainContent.innerHTML = renderRegister();
+				break;
+			case VIEWS.DASHBOARD:
+				mainContent.innerHTML = renderDashboard();
+				break;
+			case VIEWS.EDITOR:
+				mainContent.innerHTML = renderEditor();
+				break;
+			default:
+				mainContent.innerHTML = `<div class="text-center mt-20 text-gray-500">404 View Not Found</div>`;
+		}
+
+		renderAuthControls();
+		lucide.createIcons();
+	}
+
+	// --- Initialization ---
+
+	document.addEventListener('DOMContentLoaded', () => {
+		// Initial load of notes if already logged in
+		if (state.token) {
+			fetchNotes();
+		}
+		render(); // Initial render
+	});
+
+</script>
+
+</body>
+</html>
