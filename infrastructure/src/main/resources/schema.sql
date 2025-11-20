@@ -19,7 +19,6 @@ CREATE TABLE notes
 	content_iv     VARBINARY(16) NOT NULL,-- IV AES-GCM
 	created_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
 	updated_at     TIMESTAMP NULL,
-	is_deleted     BOOLEAN      NOT NULL DEFAULT FALSE,
 	CONSTRAINT fk_notes_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 

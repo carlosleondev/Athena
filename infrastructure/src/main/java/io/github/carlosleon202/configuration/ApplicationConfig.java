@@ -1,12 +1,17 @@
 package io.github.carlosleon202.configuration;
 
 import io.github.carlosleon202.model.User;
+import io.github.carlosleon202.ports.in.CollectionNoteUseCase;
+import io.github.carlosleon202.ports.in.CreateNoteUseCase;
 import io.github.carlosleon202.ports.in.CreateUserUseCase;
+import io.github.carlosleon202.ports.in.DeleteNoteUseCase;
 import io.github.carlosleon202.ports.in.LoginUserUseCase;
 import io.github.carlosleon202.ports.in.RefreshLoginUseCase;
+import io.github.carlosleon202.ports.in.UpdateNoteUseCase;
 import io.github.carlosleon202.ports.out.UserRepository;
 import io.github.carlosleon202.security.JwtAuthenticationFilter;
 import io.github.carlosleon202.security.JwtPort;
+import io.github.carlosleon202.services.NoteService;
 import io.github.carlosleon202.services.UserService;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.context.annotation.Bean;
@@ -49,6 +54,21 @@ public class ApplicationConfig {
 			createUserUseCase,
 			loginUserUseCase,
 			refreshLoginUseCase
+		);
+	}
+
+	@Bean
+	public NoteService noteService(
+		CreateNoteUseCase createNoteUseCase,
+		UpdateNoteUseCase updateNoteUseCase,
+		DeleteNoteUseCase deleteNoteUseCase,
+		CollectionNoteUseCase collectionNoteUseCase
+	) {
+		return new NoteService(
+			createNoteUseCase,
+			updateNoteUseCase,
+			deleteNoteUseCase,
+			collectionNoteUseCase
 		);
 	}
 

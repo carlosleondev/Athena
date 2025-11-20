@@ -1,10 +1,10 @@
 package io.github.carlosleon202.rest;
 
 import io.github.carlosleon202.model.User;
-import io.github.carlosleon202.rest.request.AuthResponse;
-import io.github.carlosleon202.rest.request.LoginRequest;
-import io.github.carlosleon202.rest.request.LoginResponse;
-import io.github.carlosleon202.rest.request.RegisterRequest;
+import io.github.carlosleon202.rest.request.user.AuthResponse;
+import io.github.carlosleon202.rest.request.user.LoginRequest;
+import io.github.carlosleon202.rest.request.user.LoginResponse;
+import io.github.carlosleon202.rest.request.user.RegisterRequest;
 import io.github.carlosleon202.services.UserService;
 import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;

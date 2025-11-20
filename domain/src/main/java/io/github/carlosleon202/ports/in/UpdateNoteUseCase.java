@@ -10,6 +10,7 @@ public interface UpdateNoteUseCase {
 
 	@NotNull Note update(
 		final @NotNull UUID identifier,
+		final @NotNull UUID userIdentifier,
 		final @NotNull String newTitle,
 		final @NotNull String newContent,
 		final @Nullable String newCategory

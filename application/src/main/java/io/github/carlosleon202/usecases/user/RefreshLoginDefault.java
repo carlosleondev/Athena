@@ -1,4 +1,4 @@
-package io.github.carlosleon202.usecases;
+package io.github.carlosleon202.usecases.user;
 
 import io.github.carlosleon202.model.User;
 import io.github.carlosleon202.ports.in.RefreshLoginUseCase;

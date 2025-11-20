@@ -1,4 +1,4 @@
-package io.github.carlosleon202.rest.request;
+package io.github.carlosleon202.rest.request.user;
 
 import org.jetbrains.annotations.NotNull;
 
