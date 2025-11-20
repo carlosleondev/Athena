@@ -17,6 +17,7 @@ import org.springframework.security.web.authentication.WebAuthenticationDetails;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.Collections;
 import java.util.UUID;
 
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
@@ -75,7 +76,8 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 		final UsernamePasswordAuthenticationToken authToken =
 			new UsernamePasswordAuthenticationToken(
 				user,
-				null
+				null,
+				Collections.emptyList()
 			);
 
 		authToken.setDetails(new WebAuthenticationDetails(request));
