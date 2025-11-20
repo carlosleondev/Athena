@@ -1,4 +1,6 @@
 package io.github.carlosleon202.rest.request;
 
-public class LoginResponse {
+import org.jetbrains.annotations.NotNull;
+
+public record LoginResponse(@NotNull String token) {
 }

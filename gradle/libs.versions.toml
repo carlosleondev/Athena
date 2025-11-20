@@ -1,0 +1,31 @@
+[versions]
+
+spring-boot = "3.5.7"
+spring-depmg = "1.1.7"
+jwt = "0.13.0"
+junit = "1.10.2"
+annotations = "26.0.2-1"
+env = "4.0.0"
+slf4j = "2.0.17"
+
+[libraries]
+
+spring-starter-jpa = { group = "org.springframework.boot", name = "spring-boot-starter-data-jpa" }
+spring-starter-security = { group = "org.springframework.boot", name = "spring-boot-starter-security" }
+spring-starter-web = { group = "org.springframework.boot", name = "spring-boot-starter-web" }
+spring-starter-test = { group = "org.springframework.boot", name = "spring-boot-starter-test" }
+spring-security-test = { group = "org.springframework.security", name = "spring-security-test" }
+
+jwt = { group = "io.jsonwebtoken", name = "jjwt", version.ref = "jwt" }
+
+h2 = { group = "com.h2database", name = "h2" }
+
+junit-launcher = { group = "org.junit.platform", name = "junit-platform-launcher", version.ref = "junit" }
+annotations = { group = "org.jetbrains", name = "annotations", version.ref = "annotations" }
+env = { group = "me.paulschwarz", name = "spring-dotenv", version.ref = "env" }
+slf4j-api = { group = "org.slf4j", name = "slf4j-api", version.ref = "slf4j" }
+
+[plugins]
+
+spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+spring-depmg = { id = "io.spring.dependency-management", version.ref = "spring-depmg" }

@@ -1,6 +1,8 @@
-package io.github.carlosleon202.security;
+package io.github.carlosleon202.configuration;
 
 import io.github.carlosleon202.ports.out.UserRepository;
+import io.github.carlosleon202.security.JwtAuthenticationFilter;
+import io.github.carlosleon202.security.JwtPort;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.authentication.AuthenticationProvider;
@@ -25,14 +27,6 @@ public class SecurityConfig {
 	) {
 		this.filter = filter;
 		this.provider = provider;
-	}
-
-	@Bean
-	public JwtAuthenticationFilter jwtAuthenticationFilter(
-		final JwtPort jwtPort,
-		final UserRepository repository
-	) {
-		return new JwtAuthenticationFilter(jwtPort, repository);
 	}
 
 	@Bean

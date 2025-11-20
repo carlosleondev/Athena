@@ -21,6 +21,8 @@ dependencies {
 	implementation(libs.spring.starter.web)
 	implementation(libs.spring.starter.security)
 	implementation(libs.spring.starter.jpa)
+	implementation(libs.jwt)
+	implementation(libs.env)
 	compileOnly(libs.annotations)
 	runtimeOnly(libs.h2)
 

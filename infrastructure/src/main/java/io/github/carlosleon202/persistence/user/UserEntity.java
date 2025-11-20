@@ -1,4 +1,4 @@
-package io.github.carlosleon202.persistence;
+package io.github.carlosleon202.persistence.user;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -54,6 +54,19 @@ public class UserEntity {
 		this.createdAt = createdAt;
 		this.lastLogin = lastLogin;
 		this.enabled = enabled;
+	}
+
+	public UserEntity(
+		String name,
+		String email,
+		String passwordHash
+	) {
+		this.name = name;
+		this.email = email;
+		this.passwordHash = passwordHash;
+		this.createdAt = Instant.now();
+		this.lastLogin = Instant.now();
+		this.enabled = true;
 	}
 
 	public UserEntity() { // JPA

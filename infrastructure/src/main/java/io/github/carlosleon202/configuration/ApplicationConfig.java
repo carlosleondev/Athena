@@ -1,10 +1,12 @@
-package io.github.carlosleon202;
+package io.github.carlosleon202.configuration;
 
 import io.github.carlosleon202.model.User;
 import io.github.carlosleon202.ports.in.CreateUserUseCase;
 import io.github.carlosleon202.ports.in.LoginUserUseCase;
 import io.github.carlosleon202.ports.in.RefreshLoginUseCase;
 import io.github.carlosleon202.ports.out.UserRepository;
+import io.github.carlosleon202.security.JwtAuthenticationFilter;
+import io.github.carlosleon202.security.JwtPort;
 import io.github.carlosleon202.services.UserService;
 import org.jetbrains.annotations.NotNull;
 import org.springframework.context.annotation.Bean;
@@ -27,6 +29,14 @@ public class ApplicationConfig {
 
 	public ApplicationConfig(UserRepository repository) {
 		this.repository = repository;
+	}
+
+	@Bean
+	public JwtAuthenticationFilter jwtAuthenticationFilter(
+		final JwtPort jwtPort,
+		final UserRepository repository
+	) {
+		return new JwtAuthenticationFilter(jwtPort, repository);
 	}
 
 	@Bean

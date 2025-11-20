@@ -1,4 +1,9 @@
 package io.github.carlosleon202.rest.request;
 
-public class LoginRequest {
+import org.jetbrains.annotations.NotNull;
+
+public record LoginRequest(
+	@NotNull String email,
+	@NotNull String password
+) {
 }

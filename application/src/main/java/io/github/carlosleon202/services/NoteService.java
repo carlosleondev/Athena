@@ -1,4 +1,56 @@
 package io.github.carlosleon202.services;
 
-public class NoteService {
+import io.github.carlosleon202.model.Note;
+import io.github.carlosleon202.ports.in.CollectionNoteUseCase;
+import io.github.carlosleon202.ports.in.CreateNoteUseCase;
+import io.github.carlosleon202.ports.in.LoginUserUseCase;
+import io.github.carlosleon202.ports.in.UpdateNoteUseCase;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.Collection;
+import java.util.List;
+import java.util.UUID;
+
+public class NoteService
+	implements CreateNoteUseCase, UpdateNoteUseCase, CollectionNoteUseCase {
+
+	private final CreateNoteUseCase createNoteUseCase;
+	private final UpdateNoteUseCase updateNoteUseCase;
+	private final CollectionNoteUseCase collectionNoteUseCase;
+
+	public NoteService(
+		final @NotNull CreateNoteUseCase createNoteUseCase,
+		final @NotNull UpdateNoteUseCase updateNoteUseCase,
+		final @NotNull CollectionNoteUseCase collectionNoteUseCase
+	) {
+		this.createNoteUseCase = createNoteUseCase;
+		this.updateNoteUseCase = updateNoteUseCase;
+		this.collectionNoteUseCase = collectionNoteUseCase;
+	}
+
+	@Override
+	public @NotNull Note create(
+		final @NotNull UUID userIdentifier,
+		final @NotNull String title,
+		final @NotNull String content,
+		final @Nullable String category
+	) {
+		return this.createNoteUseCase.create(userIdentifier, title, content, category);
+	}
+
+	@Override
+	public @NotNull Note update(
+		final @NotNull UUID identifier,
+		final @NotNull String newTitle,
+		final @NotNull String newContent,
+		final @Nullable String newCategory
+	) {
+		return this.updateNoteUseCase.update(identifier, newTitle, newContent, newCategory);
+	}
+
+	@Override
+	public @NotNull Collection<Note> list(final @NotNull UUID userIdentifier) {
+		return this.collectionNoteUseCase.list(userIdentifier);
+	}
 }
