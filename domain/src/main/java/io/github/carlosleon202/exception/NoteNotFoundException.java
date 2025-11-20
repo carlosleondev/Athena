@@ -1,0 +1,9 @@
+package io.github.carlosleon202.exception;
+
+public class NoteNotFoundException
+	extends RuntimeException {
+
+	public NoteNotFoundException(String message) {
+		super(message);
+	}
+}
